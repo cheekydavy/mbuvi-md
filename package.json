@@ -5,10 +5,11 @@
   "main": "index.js",
   "license": "MIT",
   "engines": {
-    "node": "20.x"
+    "node": "22.x"
   },
   "scripts": {
-    "start": "node index.js"
+    "start": "node index.js",
+    "bench:db": "node scripts/dbbench.js"
   },
   "dependencies": {
     "@whiskeysockets/baileys": "https://github.com/xhclintohn/Baileys",
@@ -30,6 +31,7 @@
     "command.js",
     "lib/",
     "plugins/",
+    "scripts/",
     "temp/"
   ]
 }

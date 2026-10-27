@@ -135,14 +135,14 @@ a:hover{text-decoration:underline}
 
 
   <div class="stats" id="stats">
-    <div class="stat"><div class="stat-label">Sessions</div><div class="stat-val" id="s-total">--</div><div class="stat-sub" id="s-online">loading...</div></div>
+    <div class="stat"><div class="stat-label">Bot</div><div class="stat-val" id="s-total">--</div><div class="stat-sub" id="s-online">loading...</div></div>
     <div class="stat"><div class="stat-label">True Uptime</div><div class="stat-val sm" id="s-deploy">--</div><div class="stat-sub">since first deploy</div></div>
     <div class="stat"><div class="stat-label">Process</div><div class="stat-val sm" id="s-process">--</div><div class="stat-sub">this dyno session</div></div>
     <div class="stat"><div class="stat-label">Platform</div><div class="stat-val sm">Heroku</div><div class="stat-sub">web.1 dyno</div></div>
   </div>
 
 
-  <div class="sec">bot sessions</div>
+  <div class="sec">bot session</div>
   <div class="bots" id="bots"><div class="loading">Connecting to sessions...</div></div>
 
 
@@ -172,17 +172,15 @@ a:hover{text-decoration:underline}
 
   <div class="sec">quick ref</div>
   <div class="cmds">
-    <div class="cmd-row"><span class="prompt">$</span><span class="cmd-text">heroku config:set <em>SESSION_ID_1</em>=eyJ... <em>OWNER_1</em>=2547xxx -a mbuvimd-db</span></div>
-    <div class="cmd-row"><span class="prompt">$</span><span class="cmd-text">heroku config:unset <em>SESSION_ID_2 OWNER_2</em> -a mbuvimd-db</span></div>
-    <div class="cmd-row"><span class="prompt">$</span><span class="cmd-text">fly secrets set <em>SESSION_ID_1</em>=eyJ... <em>OWNER_1</em>=2547xxx</span></div>
-    <div class="cmd-row"><span class="prompt">$</span><span class="cmd-text">fly secrets unset <em>SESSION_ID_2 OWNER_2</em></span></div>
-    <div class="cmd-row"><span class="prompt">$</span><span class="cmd-text">curl <strong>https://mbuvimd-db.herokuapp.com/sessions</strong> <em># JSON registry</em></span></div>
-    <div class="cmd-row"><span class="prompt">$</span><span class="cmd-text">curl <strong>https://mbuvimd-db.herokuapp.com/status</strong> <em># live status feed</em></span></div>
+    <div class="cmd-row"><span class="prompt">$</span><span class="cmd-text">heroku config:set <em>SESSION_ID</em>=eyJ... <em>OWNER_NUMBER</em>=2547xxx -a your-app</span></div>
+    <div class="cmd-row"><span class="prompt">$</span><span class="cmd-text">heroku run -a your-app <strong>"node scripts/dbbench.js"</strong> <em># DB latency check</em></span></div>
+    <div class="cmd-row"><span class="prompt">$</span><span class="cmd-text">curl <strong>https://your-app.herokuapp.com/health</strong> <em># liveness</em></span></div>
+    <div class="cmd-row"><span class="prompt">$</span><span class="cmd-text">curl <strong>https://your-app.herokuapp.com/status</strong> <em># live status feed</em></span></div>
   </div>
 
 
   <div class="footer">
-    <span>MBUVI MD &middot; node index.js &middot; baileys multi-session</span>
+    <span>MBUVI MD &middot; node index.js &middot; baileys single-session</span>
     <span><a href="https://github.com/cheekydavy" target="_blank">cheekydavy</a> &nbsp;<span class="blink">_</span></span>
   </div>
 

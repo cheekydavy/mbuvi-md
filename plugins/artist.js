@@ -190,7 +190,7 @@ async function handleDownload(conn, msg, { from, buttonId, quoted, botId }) {
       }).catch(() => {});
     } else {
       await conn.sendMessage(from, {
-        video: fs.readFileSync(filePath),
+        video: { url: filePath },
         mimetype: 'video/mp4',
         fileName,
         caption: `${video.title}\n${video.author} | ${video.duration}`,

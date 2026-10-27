@@ -1,45 +1,20 @@
 {
-  "name": "Mbuvi Md",
-  "description": "WhatsApp bot by Mbuvi Tech.",
+  "name": "Mbuvi Md SuperX",
+  "description": "WhatsApp bot by Mbuvi Tech. One app, one session.",
   "keywords": ["bot", "node", "baileys", "whatsapp"],
   "logo": "https://i.ibb.co/rRS0Y9rP/d0fa360c97e1c383.jpg",
   "repository": "https://github.com/cheekydavy/test-md",
   "env": {
-    
-    "SESSION_ID_1": {
-      "description": "Your WhatsApp session (base64):",
-      "required": false
+    "SESSION_ID": {
+      "description": "Your WhatsApp session (base64) from the pair-code site:",
+      "required": true
     },
-    "SESSION_ID_2": {
-      "description": "Your WhatsApp session (base64):",
-      "required": false
-    },
-    "SESSION_ID_3": {
-      "description": "Your WhatsApp session (base64):",
-      "required": false
-    },
-    "SESSION_ID_4": {
-      "description": "Your WhatsApp session (base64):",
-      "required": false
-    },
-    "OWNER_1": {
-      "description": "Your WhatsApp number with country code:",
-      "required": false
-    },
-    "OWNER_2": {
-      "description": "Your WhatsApp number with country code:",
-      "required": false
-    },
-    "OWNER_3": {
-      "description": "Your WhatsApp number with country code:",
-      "required": false
-    },
-    "OWNER_4": {
+    "OWNER_NUMBER": {
       "description": "Your WhatsApp number with country code:",
       "required": false
     },
     "DATABASE_URL": {
-      "description": "Your external database URL (Postgres connection string). Leave empty if you don't use a database.",
+      "description": "Postgres connection string. Stores settings AND the WhatsApp session keys, so the session survives restarts. Heroku Postgres sets this for you.",
       "required": false
     },
     "PORT": {
@@ -47,7 +22,6 @@
       "required": false
     }
   },
-  
   "buildpacks": [
     {
       "url": "heroku/nodejs"
