@@ -9,6 +9,8 @@
   },
   "scripts": {
     "start": "node index.js",
+    "start:local": "node --env-file=.env index.js",
+    "deploy": "bash scripts/deploy.sh",
     "bench:db": "node scripts/dbbench.js"
   },
   "dependencies": {

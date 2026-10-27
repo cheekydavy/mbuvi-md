@@ -10,8 +10,9 @@ cmd({
 async (conn, mek, m, { from, q, reply, quoted }) => {
   try {
     if (!q) return await reply('Please provide a question, e.g., .gpt What’s the weather?');
-    const anyway = 'AIzaSyBDwR_ik7G17Cv_13Z3xUlVRR5axBJAjOw';
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${anyway}`;
+    const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) return await reply('GPT is not configured: set GEMINI_API_KEY on the app.');
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`;
     const prompt = `Respond in plain text without any Markdown formatting such as asterisks (*) for emphasis, bold, or italics. For clarity space the lines maybe by enter or such. For lists, use - for bullet points and numbers for numbered lists, without any additional formatting. ${q}`;
     const response = await axios.post(
       url,

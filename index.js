@@ -24,7 +24,7 @@ global.deployTime = global.startTime;
 
 const logger = P({ level: process.env.BAILEYS_LOG_LEVEL || 'silent' });
 const LOCAL_AUTH_DIR = './temp/auth_local';
-const MAX_MSG_AGE_SEC = Number(process.env.MAX_MSG_AGE_SEC ?? 120); // 0 = never drop old messages
+const MAX_MSG_AGE_SEC = Number(process.env.MAX_MSG_AGE_SEC || 0); // opt-in: ignore commands older than N seconds (0 = off)
 const DEBUG_BTN = !!process.env.DEBUG_BTN;
 
 // ------------------------------------------------------------------ LID helpers (used by plugins)
@@ -249,6 +249,8 @@ async function handleButton(conn, msg, buttonId, cfg) {
   }
 }
 
+let undecryptableLogged = 0;
+
 async function handleMessage(conn, msg) {
   const key = msg?.key;
   if (!key) return;
@@ -262,7 +264,13 @@ async function handleMessage(conn, msg) {
     return;
   }
 
-  if (!msg.message) return;
+  if (!msg.message) {
+    // WhatsApp delivered it but we could not decrypt it (shows as "waiting for this message")
+    if ((msg.messageStubType === 2 || msg.messageStubType === 'CIPHERTEXT') && undecryptableLogged++ < 20) {
+      console.warn(`[${BOT_ID}] Undecryptable message from ${from} (stub type ${msg.messageStubType}${msg.messageStubParameters ? ': ' + msg.messageStubParameters.join(',') : ''})`);
+    }
+    return;
+  }
   if (isStale(msg)) return;
 
   const cfg = getConfigSync();
@@ -278,7 +286,7 @@ async function handleMessage(conn, msg) {
   const command = parts[0].toLowerCase();
   const matchedCmd = commandMap.get(command);
   if (!matchedCmd) return;
-
+  console.log(`[${BOT_ID}] Command "${command}" from ${(key.participant || from).split('@')[0]}`);
   const args = parts.slice(1);
   const q = args.join(' ');
   const { sender, senderNumber } = await buildSender(conn, msg);
@@ -302,6 +310,8 @@ async function handleMessage(conn, msg) {
 }
 
 // ------------------------------------------------------------------ connection lifecycle (single socket)
+
+const REASON_NAMES = Object.fromEntries(Object.entries(DisconnectReason).map(([name, value]) => [value, name]));
 
 let sock = null;
 let authCtx = null;
@@ -392,8 +402,13 @@ async function connectToWA() {
       if (connection === 'close') {
         setState('close');
         const code = lastDisconnect?.error?.output?.statusCode;
+        console.log(`[${BOT_ID}] Closed: ${REASON_NAMES[code] || 'unknown'} (${code ?? 'no code'}) ${lastDisconnect?.error?.message || ''}`);
         if (code === DisconnectReason.loggedOut) {
           console.error(`[${BOT_ID}] Logged out by WhatsApp. Set a fresh SESSION_ID and restart.`);
+          return;
+        }
+        if (code === DisconnectReason.connectionReplaced) {
+          console.error(`[${BOT_ID}] Another instance is using this session (connection replaced). Not reconnecting: stop the other one (old dyno, local run, pair site) and restart this app.`);
           return;
         }
         scheduleReconnect(code === DisconnectReason.restartRequired);
