@@ -14,7 +14,7 @@
    Click the button below. It opens Heroku and creates an app from this repo.
 
    <p align="center">
-     <a href="https://dashboard.heroku.com/new?template=https://github.com/cheekydavy/mbuvimd-db">
+     <a href="https://dashboard.heroku.com/new?template=https://github.com/cheekydavy/mbuvimd-superX">
        <img src="https://img.shields.io/badge/Deploy-Heroku-green?logo=heroku" alt="Deploy on Heroku" width="200">
      </a>
    </p>
