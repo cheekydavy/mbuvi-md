@@ -1,0 +1,62 @@
+{
+  "name": "Mbuvi Md",
+  "description": "WhatsApp bot by Mbuvi Tech.",
+  "keywords": ["bot", "node", "baileys", "whatsapp"],
+  "logo": "https://i.ibb.co/rRS0Y9rP/d0fa360c97e1c383.jpg",
+  "repository": "https://github.com/cheekydavy/test-md",
+  "env": {
+    
+    "SESSION_ID_1": {
+      "description": "Your WhatsApp session (base64):",
+      "required": false
+    },
+    "SESSION_ID_2": {
+      "description": "Your WhatsApp session (base64):",
+      "required": false
+    },
+    "SESSION_ID_3": {
+      "description": "Your WhatsApp session (base64):",
+      "required": false
+    },
+    "SESSION_ID_4": {
+      "description": "Your WhatsApp session (base64):",
+      "required": false
+    },
+    "OWNER_1": {
+      "description": "Your WhatsApp number with country code:",
+      "required": false
+    },
+    "OWNER_2": {
+      "description": "Your WhatsApp number with country code:",
+      "required": false
+    },
+    "OWNER_3": {
+      "description": "Your WhatsApp number with country code:",
+      "required": false
+    },
+    "OWNER_4": {
+      "description": "Your WhatsApp number with country code:",
+      "required": false
+    },
+    "DATABASE_URL": {
+      "description": "Your external database URL (Postgres connection string). Leave empty if you don't use a database.",
+      "required": false
+    },
+    "PORT": {
+      "description": "Port (auto-assigned by Heroku)",
+      "required": false
+    }
+  },
+  
+  "buildpacks": [
+    {
+      "url": "heroku/nodejs"
+    },
+    {
+      "url": "heroku/python"
+    },
+    {
+      "url": "https://github.com/jonathanong/heroku-buildpack-ffmpeg-latest.git"
+    }
+  ]
+}
