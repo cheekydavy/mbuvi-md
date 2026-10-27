@@ -22,10 +22,11 @@ const { commands } = require('./command');
 global.startTime = Date.now();
 global.deployTime = global.startTime;
 
-const logger = P({ level: process.env.BAILEYS_LOG_LEVEL || 'silent' });
+const logger = P({ level: process.env.BAILEYS_LOG_LEVEL || 'warn' });
 const LOCAL_AUTH_DIR = './temp/auth_local';
 const MAX_MSG_AGE_SEC = Number(process.env.MAX_MSG_AGE_SEC || 0); // opt-in: ignore commands older than N seconds (0 = off)
 const DEBUG_BTN = !!process.env.DEBUG_BTN;
+const LOG_MESSAGES = process.env.LOG_MESSAGES !== '0'; // on by default; set LOG_MESSAGES=0 to silence
 
 // ------------------------------------------------------------------ LID helpers (used by plugins)
 
@@ -251,6 +252,15 @@ async function handleButton(conn, msg, buttonId, cfg) {
 
 let undecryptableLogged = 0;
 
+function logIncoming(msg) {
+  const k = msg.key || {};
+  const kinds = msg.message
+    ? Object.keys(msg.message).join(',')
+    : `NO_CONTENT(stub=${msg.messageStubType}${msg.messageStubParameters ? ' ' + msg.messageStubParameters.join(',') : ''})`;
+  const preview = msg.message ? getBody(msg).slice(0, 40).replace(/\s+/g, ' ') : '';
+  console.log(`[${BOT_ID}] msg from=${(k.remoteJid || '').split('@')[0]} fromMe=${!!k.fromMe} kinds=${kinds} body="${preview}"`);
+}
+
 async function handleMessage(conn, msg) {
   const key = msg?.key;
   if (!key) return;
@@ -264,13 +274,7 @@ async function handleMessage(conn, msg) {
     return;
   }
 
-  if (!msg.message) {
-    // WhatsApp delivered it but we could not decrypt it (shows as "waiting for this message")
-    if ((msg.messageStubType === 2 || msg.messageStubType === 'CIPHERTEXT') && undecryptableLogged++ < 20) {
-      console.warn(`[${BOT_ID}] Undecryptable message from ${from} (stub type ${msg.messageStubType}${msg.messageStubParameters ? ': ' + msg.messageStubParameters.join(',') : ''})`);
-    }
-    return;
-  }
+  if (!msg.message) return; // could not be decrypted: logIncoming already printed it
   if (isStale(msg)) return;
 
   const cfg = getConfigSync();
@@ -280,13 +284,19 @@ async function handleMessage(conn, msg) {
 
   // hot path: plain chat exits here without touching the DB or resolving senders
   const body = getBody(msg);
-  if (!body.startsWith(cfg.PREFIX)) return;
+  if (!body.startsWith(cfg.PREFIX)) {
+    if (LOG_MESSAGES) console.log(`[${BOT_ID}]   -> ignored: does not start with prefix "${cfg.PREFIX}"`);
+    return;
+  }
 
   const parts = body.slice(cfg.PREFIX.length).trim().split(/ +/);
   const command = parts[0].toLowerCase();
   const matchedCmd = commandMap.get(command);
-  if (!matchedCmd) return;
-  console.log(`[${BOT_ID}] Command "${command}" from ${(key.participant || from).split('@')[0]}`);
+  if (!matchedCmd) {
+    if (LOG_MESSAGES) console.log(`[${BOT_ID}]   -> ignored: no command named "${command}"`);
+    return;
+  }
+  console.log(`[${BOT_ID}]   -> running "${command}"`);
   const args = parts.slice(1);
   const q = args.join(' ');
   const { sender, senderNumber } = await buildSender(conn, msg);
@@ -318,7 +328,6 @@ let authCtx = null;
 let ownerEnv = '';
 let connecting = false;
 let reconnectTimer = null;
-let reconnectAttempts = 0;
 const botState = { state: 'starting', connectedAt: null };
 
 function setState(state) {
@@ -326,34 +335,15 @@ function setState(state) {
   botState.connectedAt = state === 'open' ? Date.now() : null;
 }
 
-let waVersion = null;
-let waVersionAt = 0;
-
-async function getWaVersion() {
-  if (waVersion && Date.now() - waVersionAt < 3600000) return waVersion;
-  try {
-    const res = await Promise.race([
-      fetchLatestWaWebVersion(),
-      new Promise((_, reject) => setTimeout(() => reject(new Error('timed out')), 4000)),
-    ]);
-    if (res?.version) { waVersion = res.version; waVersionAt = Date.now(); }
-  } catch (e) {
-    console.error(`[${BOT_ID}] WA version fetch failed (${e.message}); using ${waVersion ? 'cached' : 'built-in'} version`);
-  }
-  return waVersion;
-}
-
-function scheduleReconnect(immediate) {
+function reconnect(delayMs) {
   if (reconnectTimer) return;
-  const delay = immediate ? 0 : Math.min(30000, 500 * 2 ** reconnectAttempts);
-  reconnectAttempts++;
   reconnectTimer = setTimeout(() => {
     reconnectTimer = null;
     connectToWA().catch((e) => {
       console.error(`[${BOT_ID}] Reconnect failed: ${e.message}`);
-      scheduleReconnect(false);
+      reconnect(5000);
     });
-  }, delay);
+  }, delayMs);
 }
 
 async function connectToWA() {
@@ -366,13 +356,15 @@ async function connectToWA() {
     }
 
     console.log(`[${BOT_ID}] Connecting...`);
-    const version = await getWaVersion();
+    let version;
+    try { ({ version } = await fetchLatestWaWebVersion()); } catch (e) { console.error(`[${BOT_ID}] WA version fetch failed: ${e.message}`); }
 
+    // same options as the original multi-session app
     const socketConfig = {
       logger,
       printQRInTerminal: true,
       browser: ['MyApp', 'Ubuntu', 'Chrome'],
-      syncFullHistory: false, // the bot never reads chat history; pulling it only slows every boot
+      syncFullHistory: true,
       auth: authCtx.state,
       defaultQueryTimeoutMs: 60000,
       keepAliveIntervalMs: 30000,
@@ -411,17 +403,18 @@ async function connectToWA() {
           console.error(`[${BOT_ID}] Another instance is using this session (connection replaced). Not reconnecting: stop the other one (old dyno, local run, pair site) and restart this app.`);
           return;
         }
-        scheduleReconnect(code === DisconnectReason.restartRequired);
+        reconnect(code === DisconnectReason.restartRequired ? 0 : 2000);
       } else if (connection === 'open') {
-        reconnectAttempts = 0;
         setState('open');
-        console.log(`[${BOT_ID}] Connected!`);
+        console.log(`[${BOT_ID}] Connected! as ${conn.user?.id}`);
         if (ownerEnv) seedFromEnv(BOT_ID, {}, ownerEnv).catch(() => {});
       }
     });
 
     conn.ev.on('messages.upsert', (mek) => {
+      if (LOG_MESSAGES) console.log(`[${BOT_ID}] upsert type=${mek.type} count=${mek.messages.length}`);
       for (const msg of mek.messages) {
+        if (LOG_MESSAGES) logIncoming(msg);
         // commands run concurrently: a slow download never blocks the next message
         handleMessage(conn, msg).catch((e) => console.error(`[${BOT_ID}] Message error: ${e.message}`));
       }
