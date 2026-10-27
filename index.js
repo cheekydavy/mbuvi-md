@@ -167,6 +167,18 @@ function extractButtonId(msg) {
   return null;
 }
 
+function unwrapMessage(m) {
+  // Messages you type from your own phone (e.g. in the "message yourself" chat) arrive wrapped in
+  // deviceSentMessage; disappearing-chat messages arrive wrapped in ephemeralMessage. Unwrap them so
+  // body/button detection and the plugins see the real content.
+  for (let i = 0; i < 4 && m; i++) {
+    const inner = m.deviceSentMessage?.message || m.ephemeralMessage?.message;
+    if (!inner) break;
+    m = inner;
+  }
+  return m;
+}
+
 function getBody(msg) {
   const m = msg.message;
   const quotedMsg = m.extendedTextMessage?.contextInfo?.quotedMessage || null;
@@ -362,7 +374,6 @@ async function connectToWA() {
     // same options as the original multi-session app
     const socketConfig = {
       logger,
-      printQRInTerminal: true,
       browser: ['MyApp', 'Ubuntu', 'Chrome'],
       syncFullHistory: true,
       auth: authCtx.state,
@@ -414,6 +425,7 @@ async function connectToWA() {
     conn.ev.on('messages.upsert', (mek) => {
       if (LOG_MESSAGES) console.log(`[${BOT_ID}] upsert type=${mek.type} count=${mek.messages.length}`);
       for (const msg of mek.messages) {
+        if (msg.message) msg.message = unwrapMessage(msg.message);
         if (LOG_MESSAGES) logIncoming(msg);
         // commands run concurrently: a slow download never blocks the next message
         handleMessage(conn, msg).catch((e) => console.error(`[${BOT_ID}] Message error: ${e.message}`));
