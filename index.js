@@ -22,7 +22,7 @@ const { commands } = require('./command');
 global.startTime = Date.now();
 global.deployTime = global.startTime;
 
-const logger = P({ level: process.env.BAILEYS_LOG_LEVEL || 'warn' });
+const logger = P({ level: process.env.BAILEYS_LOG_LEVEL || 'error' });
 const LOCAL_AUTH_DIR = './temp/auth_local';
 const MAX_MSG_AGE_SEC = Number(process.env.MAX_MSG_AGE_SEC || 0); // opt-in: ignore commands older than N seconds (0 = off)
 const DEBUG_BTN = !!process.env.DEBUG_BTN;
@@ -39,7 +39,10 @@ global.resolveLid = async (lidJid, conn, sessionPath) => {
   const cached = lidPhoneCache.get(lidNum);
   if (cached) return cached + '@s.whatsapp.net';
   try {
-    const fromStore = await conn?.signalRepository?.lidMapping?.getPNForLID(lidJid);
+    const fromStore = await Promise.race([
+      conn?.signalRepository?.lidMapping?.getPNForLID(lidJid),
+      new Promise((resolve) => setTimeout(() => resolve(null), 3000)), // never let a lookup stall a command
+    ]);
     if (fromStore) {
       const num = fromStore.split('@')[0].replace(/\D/g, '');
       if (num) { lidPhoneCache.set(lidNum, num); return num + '@s.whatsapp.net'; }
@@ -191,7 +194,12 @@ function getBody(msg) {
 
 async function buildSender(conn, msg) {
   const rawSender = msg.key.fromMe ? conn.user.id : msg.key.participant || msg.key.remoteJid;
-  const sender = rawSender.endsWith('@lid') ? await global.resolveLid(rawSender, conn, conn._sessionPath) : rawSender;
+  // In groups your own messages come in with fromMe=false and your LID as participant; no lookup needed.
+  const lidUser = (j) => String(j || '').split('@')[0].split(':')[0];
+  const isMyLid = rawSender.endsWith('@lid') && conn.user?.lid && lidUser(rawSender) === lidUser(conn.user.lid);
+  const sender = isMyLid
+    ? conn.user.id
+    : rawSender.endsWith('@lid') ? await global.resolveLid(rawSender, conn, conn._sessionPath) : rawSender;
   const senderNumber = sender.split('@')[0].split(':')[0];
   return { sender, senderNumber };
 }
@@ -278,6 +286,14 @@ async function handleMessage(conn, msg) {
   if (!key) return;
   const from = key.remoteJid || '';
   const fromMe = key.fromMe || false;
+
+  // A message that failed to decrypt is re-sent by WhatsApp under the SAME id once the sender key arrives
+  // (this is what happens with the first message from a group member). It must not be remembered as a
+  // duplicate, or the real message is dropped when it comes through a moment later.
+  if (msg.messageStubType === 2 || msg.messageStubType === 'CIPHERTEXT') {
+    if (LOG_MESSAGES) console.log(`[${BOT_ID}]   -> not readable yet, waiting for WhatsApp to resend it`);
+    return;
+  }
 
   if (key.id && isDuplicate(key.id, from, fromMe)) return;
 
