@@ -287,6 +287,21 @@ async function handleMessage(conn, msg) {
   const from = key.remoteJid || '';
   const fromMe = key.fromMe || false;
 
+  // Auto-view statuses FIRST, and for every arrival, readable or not. A read receipt only needs the key, and
+  // the first status from a contact usually cannot be decrypted yet (no sender key), so it used to be skipped.
+  if (from === 'status@broadcast') {
+    if (fromMe) return;
+    const participant = key.participant || key.participantAlt || msg.participant;
+    if (!participant) return;
+    try {
+      await conn.readMessages([{ ...key, participant }]);
+      if (LOG_MESSAGES) console.log(`[${BOT_ID}]   -> viewed status from ${String(participant).split('@')[0]}`);
+    } catch (e) {
+      console.error(`[${BOT_ID}] Status view failed: ${e.message}`);
+    }
+    return;
+  }
+
   // A message that failed to decrypt is re-sent by WhatsApp under the SAME id once the sender key arrives
   // (this is what happens with the first message from a group member). It must not be remembered as a
   // duplicate, or the real message is dropped when it comes through a moment later.
@@ -296,11 +311,6 @@ async function handleMessage(conn, msg) {
   }
 
   if (key.id && isDuplicate(key.id, from, fromMe)) return;
-
-  if (from === 'status@broadcast') {
-    try { await conn.readMessages([key]); } catch (_) {}
-    return;
-  }
 
   if (!msg.message) return; // could not be decrypted: logIncoming already printed it
   if (isStale(msg)) return;
@@ -356,6 +366,7 @@ let authCtx = null;
 let ownerEnv = '';
 let connecting = false;
 let reconnectTimer = null;
+let replacedCount = 0;
 const botState = { state: 'starting', connectedAt: null };
 
 function setState(state) {
@@ -372,6 +383,26 @@ function reconnect(delayMs) {
       reconnect(5000);
     });
   }, delayMs);
+}
+
+// A brand-new session has no encryption session with your own phone yet, so commands you type from your
+// phone (self-chat) cannot be read and are dropped until one exists. Sending the first message ourselves
+// creates it. Done once per session; set WELCOME_MESSAGE=0 to disable.
+async function sendWelcomeOnce(conn) {
+  try {
+    const creds = authCtx && authCtx.state.creds;
+    if (!creds || creds.xsuperWelcomed || process.env.WELCOME_MESSAGE === '0') return;
+    await new Promise((r) => setTimeout(r, 4000));
+    if (conn !== sock || botState.state !== 'open') return;
+    const to = `${conn.user.id.split(':')[0].split('@')[0]}@s.whatsapp.net`;
+    const prefix = getConfigSync().PREFIX;
+    await conn.sendMessage(to, { text: `✅ *Mbuvi MD* is online.\nSend *${prefix}ping* to test or *${prefix}menu* for all commands.` });
+    creds.xsuperWelcomed = true;
+    await authCtx.saveCreds();
+    console.log(`[${BOT_ID}] Welcome message sent to the owner chat.`);
+  } catch (e) {
+    console.error(`[${BOT_ID}] Welcome message failed (will retry on next connect): ${e.message}`);
+  }
 }
 
 async function connectToWA() {
@@ -427,15 +458,38 @@ async function connectToWA() {
           return;
         }
         if (code === DisconnectReason.connectionReplaced) {
-          console.error(`[${BOT_ID}] Another instance is using this session (connection replaced). Not reconnecting: stop the other one (old dyno, local run, pair site) and restart this app.`);
+          // Usually the pair-code site (or an old dyno) still holds this session for a moment. Wait and retry
+          // instead of giving up for good; stop only if it keeps happening.
+          replacedCount++;
+          if (replacedCount > 8) {
+            console.error(`[${BOT_ID}] Another instance keeps taking this session. Giving up: stop the other one and restart this app.`);
+            return;
+          }
+          console.error(`[${BOT_ID}] Another instance is using this session (connection replaced). Retrying in 30s (${replacedCount}/8).`);
+          reconnect(30000);
           return;
         }
         reconnect(code === DisconnectReason.restartRequired ? 0 : 2000);
       } else if (connection === 'open') {
+        replacedCount = 0;
         setState('open');
-        console.log(`[${BOT_ID}] Connected! as ${conn.user?.id}`);
+        const cfg = getConfigSync();
+        console.log(`[${BOT_ID}] Connected! as ${conn.user?.id} | owner=${cfg.OWNER_NUMBER || 'not set'} prefix="${cfg.PREFIX}"`);
         if (ownerEnv) seedFromEnv(BOT_ID, {}, ownerEnv).catch(() => {});
+        sendWelcomeOnce(conn);
       }
+    });
+
+    // Some accounts receive statuses as a top-level <status> stanza that Baileys only acks and never decodes.
+    // View those too, and log what they look like so we can see it in the logs.
+    conn.ws.on('CB:status', (node) => {
+      const a = (node && node.attrs) || {};
+      if (LOG_MESSAGES) console.log(`[${BOT_ID}] status stanza attrs=${JSON.stringify(a)}`);
+      const participant = a.participant || a.from;
+      if (!a.id || !participant || !String(participant).includes('@') || participant === 'status@broadcast') return;
+      conn.readMessages([{ remoteJid: 'status@broadcast', id: a.id, participant, fromMe: false }])
+        .then(() => { if (LOG_MESSAGES) console.log(`[${BOT_ID}]   -> viewed status (stanza) from ${String(participant).split('@')[0]}`); })
+        .catch((e) => console.error(`[${BOT_ID}] Status stanza view failed: ${e.message}`));
     });
 
     conn.ev.on('messages.upsert', (mek) => {
@@ -498,7 +552,12 @@ async function initConfig() {
   } catch (e) {
     console.error(`[DB] Config load failed (${e.message}); running on defaults and retrying in background.`);
     const t = setInterval(async () => {
-      try { await loadConfig(); clearInterval(t); console.log('[DB] Config loaded.'); } catch (_) {}
+      try {
+        await loadConfig();
+        clearInterval(t);
+        console.log('[DB] Config loaded.');
+        if (ownerEnv) await seedFromEnv(BOT_ID, {}, ownerEnv);
+      } catch (_) {}
     }, 15000);
   }
 }
@@ -511,6 +570,9 @@ async function main() {
 
   await initConfig();
 
+  // OWNER_NUMBER from the environment is the source of truth: it replaces whatever an earlier bot with the
+  // same BOT_ID left behind in the database, before any message can be handled.
+  if (ownerEnv) await seedFromEnv(BOT_ID, {}, ownerEnv);
   ensureDeployTime().then((t) => {
     global.deployTime = t;
     console.log(`[Deploy] running for ${Math.floor((Date.now() - t) / 86400000)}d since first boot`);
