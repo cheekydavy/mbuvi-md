@@ -1,3 +1,4 @@
+const { say } = require('./lib/log'); // must be first: it mutes noisy console output
 const {
   default: makeWASocket,
   DisconnectReason,
@@ -5,7 +6,6 @@ const {
 } = require('@whiskeysockets/baileys');
 const fs = require('fs');
 const path = require('path');
-const crypto = require('crypto');
 const P = require('pino');
 const express = require('express');
 const {
@@ -22,11 +22,11 @@ const { commands } = require('./command');
 global.startTime = Date.now();
 global.deployTime = global.startTime;
 
-const logger = P({ level: process.env.BAILEYS_LOG_LEVEL || 'error' });
+const logger = P({ level: process.env.BAILEYS_LOG_LEVEL || 'silent' });
 const LOCAL_AUTH_DIR = './temp/auth_local';
 const MAX_MSG_AGE_SEC = Number(process.env.MAX_MSG_AGE_SEC || 0); // opt-in: ignore commands older than N seconds (0 = off)
 const DEBUG_BTN = !!process.env.DEBUG_BTN;
-const LOG_MESSAGES = process.env.LOG_MESSAGES !== '0'; // on by default; set LOG_MESSAGES=0 to silence
+const LOG_MESSAGES = process.env.LOG_MESSAGES === '1'; // debugging: log every incoming message (also needs lib/log.js unmuted)
 
 // ------------------------------------------------------------------ LID helpers (used by plugins)
 
@@ -66,22 +66,6 @@ global.resolveLidToNumber = async (lidJid, conn, sessionPath) => {
   return resolved.split('@')[0].replace(/\D/g, '');
 };
 
-// ------------------------------------------------------------------ startup fingerprint (one line)
-
-(function printBaileysFingerprint() {
-  try {
-    const root = path.join(__dirname, 'node_modules', '@whiskeysockets', 'baileys');
-    let version = 'unknown';
-    try { version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version || 'unknown'; } catch (_) {}
-    const hash = (rel) => {
-      try { return crypto.createHash('sha256').update(fs.readFileSync(path.join(root, rel))).digest('hex').slice(0, 12); } catch (_) { return 'n/a'; }
-    };
-    console.log(`[Baileys] v${version} recv=${hash('lib/Socket/messages-recv.js')} send=${hash('lib/Socket/messages-send.js')}`);
-  } catch (e) {
-    console.error('[Fingerprint] Error:', e.message);
-  }
-})();
-
 // ------------------------------------------------------------------ plugins + O(1) command lookup
 
 const plugins = fs.readdirSync(path.join(__dirname, 'plugins')).filter((f) => f.endsWith('.js'));
@@ -92,7 +76,7 @@ for (const c of commands) {
   if (c.pattern && !commandMap.has(c.pattern)) commandMap.set(c.pattern, c);
   if (Array.isArray(c.alias)) for (const a of c.alias) if (!commandMap.has(a)) commandMap.set(a, c);
 }
-console.log(`[Plugins] ${plugins.length} files, ${commands.length} commands, ${commandMap.size} triggers`);
+say(`[boot] bot "${BOT_ID}" starting, ${commands.length} commands loaded`);
 
 // ------------------------------------------------------------------ message helpers
 
@@ -235,8 +219,6 @@ async function handleButton(conn, msg, buttonId, cfg) {
   const reply = makeReply(conn, from, msg);
   const botId = BOT_ID;
 
-  console.log(`[${BOT_ID}] Button: ${buttonId}`);
-
   if (buttonId.startsWith('artist_song_')) {
     try { const { handleSongPick } = require('./plugins/artist'); await handleSongPick(conn, msg, { from, buttonId, quoted: msg, botId }); } catch (e) { await reply(`Error: ${e.message}`); }
     return;
@@ -255,6 +237,8 @@ async function handleButton(conn, msg, buttonId, cfg) {
   }
 
   if (matchedCmd.category === 'owner' && !isOwner) { await reply('This command is restricted to the bot owner only.'); return; }
+
+  say(`[cmd] button ${commandPattern} · ${senderNumber}${from.endsWith('@g.us') ? ' · group' : ''}`);
 
   const args = buttonId.split('_').slice(2);
   const q = args.join('_');
@@ -334,10 +318,10 @@ async function handleMessage(conn, msg) {
     if (LOG_MESSAGES) console.log(`[${BOT_ID}]   -> ignored: no command named "${command}"`);
     return;
   }
-  console.log(`[${BOT_ID}]   -> running "${command}"`);
   const args = parts.slice(1);
   const q = args.join(' ');
   const { sender, senderNumber } = await buildSender(conn, msg);
+  say(`[cmd] ${cfg.PREFIX}${command}${q ? ' ' + q.slice(0, 40) : ''} · ${senderNumber}${from.endsWith('@g.us') ? ' · group' : ''}`);
   const botNumber = conn.user.id.split(':')[0];
   const botNumber2 = conn.user.id;
   const pushname = msg.pushName || 'unknown';
@@ -399,7 +383,7 @@ async function sendWelcomeOnce(conn) {
     await conn.sendMessage(to, { text: `✅ *Mbuvi MD* is online.\nSend *${prefix}ping* to test or *${prefix}menu* for all commands.` });
     creds.xsuperWelcomed = true;
     await authCtx.saveCreds();
-    console.log(`[${BOT_ID}] Welcome message sent to the owner chat.`);
+    say('[wa] welcome message sent to your chat');
   } catch (e) {
     console.error(`[${BOT_ID}] Welcome message failed (will retry on next connect): ${e.message}`);
   }
@@ -414,7 +398,6 @@ async function connectToWA() {
       sock = null;
     }
 
-    console.log(`[${BOT_ID}] Connecting...`);
     let version;
     try { ({ version } = await fetchLatestWaWebVersion()); } catch (e) { console.error(`[${BOT_ID}] WA version fetch failed: ${e.message}`); }
 
@@ -447,12 +430,11 @@ async function connectToWA() {
     conn.ev.on('connection.update', (update) => {
       if (conn !== sock) return;
       const { connection, lastDisconnect } = update;
-      if (connection) console.log(`[${BOT_ID}] Connection: ${connection}`);
 
       if (connection === 'close') {
         setState('close');
         const code = lastDisconnect?.error?.output?.statusCode;
-        console.log(`[${BOT_ID}] Closed: ${REASON_NAMES[code] || 'unknown'} (${code ?? 'no code'}) ${lastDisconnect?.error?.message || ''}`);
+        say(`[wa] disconnected: ${REASON_NAMES[code] || 'unknown'} (${code ?? 'no code'})`);
         if (code === DisconnectReason.loggedOut) {
           console.error(`[${BOT_ID}] Logged out by WhatsApp. Set a fresh SESSION_ID and restart.`);
           return;
@@ -474,7 +456,7 @@ async function connectToWA() {
         replacedCount = 0;
         setState('open');
         const cfg = getConfigSync();
-        console.log(`[${BOT_ID}] Connected! as ${conn.user?.id} | owner=${cfg.OWNER_NUMBER || 'not set'} prefix="${cfg.PREFIX}"`);
+        say(`[wa] ✅ connected as ${String(conn.user?.id || '').split(':')[0]} | owner ${cfg.OWNER_NUMBER || 'not set'} | prefix "${cfg.PREFIX}"`);
         if (ownerEnv) seedFromEnv(BOT_ID, {}, ownerEnv).catch(() => {});
         sendWelcomeOnce(conn);
       }
@@ -555,7 +537,7 @@ async function initConfig() {
       try {
         await loadConfig();
         clearInterval(t);
-        console.log('[DB] Config loaded.');
+        say('[db] config loaded');
         if (ownerEnv) await seedFromEnv(BOT_ID, {}, ownerEnv);
       } catch (_) {}
     }, 15000);
@@ -563,7 +545,7 @@ async function initConfig() {
 }
 
 async function main() {
-  app.listen(port, '0.0.0.0', () => console.log(`Server running on port ${port}`));
+  app.listen(port, '0.0.0.0', () => say(`[boot] listening on port ${port}`));
 
   const sessionBase64 = (process.env.SESSION_ID || process.env.SESSION_ID_1 || '').trim();
   ownerEnv = (process.env.OWNER_NUMBER || process.env.OWNER_1 || '').trim();
@@ -573,10 +555,7 @@ async function main() {
   // OWNER_NUMBER from the environment is the source of truth: it replaces whatever an earlier bot with the
   // same BOT_ID left behind in the database, before any message can be handled.
   if (ownerEnv) await seedFromEnv(BOT_ID, {}, ownerEnv);
-  ensureDeployTime().then((t) => {
-    global.deployTime = t;
-    console.log(`[Deploy] running for ${Math.floor((Date.now() - t) / 86400000)}d since first boot`);
-  }).catch(() => {});
+  ensureDeployTime().then((t) => { global.deployTime = t; }).catch(() => {});
 
   while (!authCtx) {
     try {
@@ -588,7 +567,7 @@ async function main() {
   }
 
   if (!authCtx.state.creds.me && !sessionBase64) {
-    console.log('[Info] No SESSION_ID and no stored session. Health check only.');
+    say('[boot] no SESSION_ID and no saved session: running health check only');
     return;
   }
 
@@ -596,7 +575,7 @@ async function main() {
 }
 
 async function shutdown(signal) {
-  console.log(`[Shutdown] ${signal}: flushing session state`);
+  say(`[boot] ${signal}: saving session and stopping`);
   try { await Promise.race([authCtx?.flush(), new Promise((r) => setTimeout(r, 8000))]); } catch (e) { console.error(`[Shutdown] flush failed: ${e.message}`); }
   process.exit(0);
 }
