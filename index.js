@@ -437,6 +437,7 @@ async function connectToWA() {
         say(`[wa] disconnected: ${REASON_NAMES[code] || 'unknown'} (${code ?? 'no code'})`);
         if (code === DisconnectReason.loggedOut) {
           console.error(`[${BOT_ID}] Logged out by WhatsApp. Set a fresh SESSION_ID and restart.`);
+          setState('loggedOut'); // shown in the admin page
           return;
         }
         if (code === DisconnectReason.connectionReplaced) {
@@ -445,6 +446,7 @@ async function connectToWA() {
           replacedCount++;
           if (replacedCount > 8) {
             console.error(`[${BOT_ID}] Another instance keeps taking this session. Giving up: stop the other one and restart this app.`);
+            setState('replaced');
             return;
           }
           console.error(`[${BOT_ID}] Another instance is using this session (connection replaced). Retrying in 30s (${replacedCount}/8).`);
