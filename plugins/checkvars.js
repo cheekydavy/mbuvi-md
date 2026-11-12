@@ -1,42 +1,46 @@
 const { cmd } = require('../command');
 const { getConfig } = require('../lib/database');
 
+const onOff = (v) => (v ? 'ON ✅' : 'OFF ❌');
+
 cmd({
   pattern: 'checkvars',
   alias: ['vars', 'cv'],
-  desc: 'List all config variables. Owner only.',
+  desc: 'Show the current bot settings. Owner only.',
   category: 'owner',
   filename: __filename
 },
 async (conn, mek, m, { from, quoted, reply, isOwner, botId }) => {
   try {
-    if (!isOwner) {
-      await reply('⚠️ This command is restricted to the bot owner only.');
-      return;
-    }
+    if (!isOwner) return await reply('⚠️ This command is restricted to the bot owner only.');
+
     const cfg = await getConfig(botId || conn.botId);
-    const aliveMsg = (cfg.ALIVE_MSG || '').toString();
-    const aliveImg = (cfg.ALIVE_IMG || '').toString();
+    const alive = cfg.ALIVE_MSG ? (cfg.ALIVE_MSG.length > 30 ? cfg.ALIVE_MSG.slice(0, 30) + '…' : cfg.ALIVE_MSG) : 'default';
+    const img = cfg.ALIVE_IMG === 'none' ? 'none (text only)' : (cfg.ALIVE_IMG ? 'custom link' : 'default');
+
     const text = [
-      '*MBUVI MD - VARS*',
+      '🧾 *Mbuvi MD settings*',
       '',
-      'PREFIX: ' + cfg.PREFIX,
-      'OWNER_NUMBER: ' + (cfg.OWNER_NUMBER || '(not set)'),
-      'ALWAYS_ONLINE: ' + cfg.ALWAYS_ONLINE,
-      'ALIVE_MSG: ' + (aliveMsg.length > 40 ? aliveMsg.slice(0, 40) + '...' : aliveMsg || '(default)'),
-      'ALIVE_IMG: ' + (aliveImg.length > 50 ? aliveImg.slice(0, 50) + '...' : aliveImg || '(default)'),
+      `▸ Prefix            ${cfg.PREFIX}`,
+      `▸ Owner             ${cfg.OWNER_NUMBER ? '+' + cfg.OWNER_NUMBER : 'not set'}`,
+      `▸ Mode              ${cfg.MODE === 'private' ? 'private 🔒' : 'public 🌍'}`,
+      `▸ Always online     ${onOff(cfg.ALWAYS_ONLINE)}`,
+      `▸ Auto view status  ${onOff(cfg.AUTO_VIEW_STATUS)}`,
+      `▸ Auto read         ${onOff(cfg.AUTO_READ)}`,
+      `▸ Auto typing       ${onOff(cfg.AUTO_TYPING)}`,
+      `▸ Anti call         ${onOff(cfg.ANTI_CALL)}`,
+      `▸ Alive message     ${alive}`,
+      `▸ Alive image       ${img}`,
       '',
-      'Use .setvar or tap button to change.'
+      `Change anything with *${cfg.PREFIX}setvar NAME value*`,
     ].join('\n');
 
-    const buttons = [
-      { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '⚙️ Set variable', id: 'setvar_btn' }) }
-    ];
-
     await conn.sendMessage(from, {
-      interactiveButtons: buttons,
+      interactiveButtons: [
+        { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '⚙️ Change settings', id: 'setvar_btn' }) },
+      ],
       text,
-      footer: '✨ Powered by Mbuvi Tech',
+      footer: 'Mbuvi MD',
     }, { quoted });
   } catch (e) {
     console.error(`[Checkvars Error] ${e.message}`);

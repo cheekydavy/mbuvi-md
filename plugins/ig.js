@@ -3,7 +3,7 @@ const axios = require('axios');
 const fs = require('fs');
 const path = require('path');
 
-const IG_DOWNLOADER_API_URL = process.env.YTDL_API_URL || 'https://mbuviapis-38abf30c998a.herokuapp.com';
+const { downloaderUrl } = require('../lib/api');
 
 const tempDir = path.join(__dirname, '../temp');
 if (!fs.existsSync(tempDir)) fs.mkdirSync(tempDir);
@@ -23,7 +23,7 @@ async (conn, mek, m, { from, q, reply, quoted }) => {
       return await reply('Invalid Instagram URL. Please ensure it’s a Reel from instagram.com!');
     }
 
-    const apiUrl = `${IG_DOWNLOADER_API_URL}/download/iglink?url=${encodeURIComponent(q)}`;
+    const apiUrl = `${downloaderUrl()}/download/iglink?url=${encodeURIComponent(q)}`;
     await reply('⏳ Downloading Instagram Reel. Please wait...\n\n✨ Powered by Mbuvi Tech\nCredits: @mbuvi');
 
     const response = await axios({

@@ -3,7 +3,7 @@ const axios = require('axios');
 const fs = require('fs');
 const path = require('path');
 
-const TIKTOK_DOWNLOADER_API_URL = process.env.YTDL_API_URL || 'https://mbuviapis-38abf30c998a.herokuapp.com';
+const { downloaderUrl } = require('../lib/api');
 const tempDir = path.join(__dirname, '../temp');
 if (!fs.existsSync(tempDir)) fs.mkdirSync(tempDir);
 
@@ -22,7 +22,7 @@ async (conn, mek, m, { from, q, reply, quoted }) => {
       return await reply('Invalid TikTok URL. Please ensure it\'s from www.tiktok.com or vm.tiktok.com!');
     }
 
-    const apiUrl = `${TIKTOK_DOWNLOADER_API_URL}/api/tiktokurl?url=${encodeURIComponent(q)}`;
+    const apiUrl = `${downloaderUrl()}/api/tiktokurl?url=${encodeURIComponent(q)}`;
     const response = await axios.head(apiUrl, { timeout: 60000 });
 
     const thumbnail = response.headers['x-tiktok-thumbnail'] || 'https://i.ibb.co/rRS0Y9rP/d0fa360c97e1c383.jpg';
@@ -58,7 +58,7 @@ async (conn, mek, m, { from, quoted, body }) => {
     const url = body.split('_')[2];
     if (!url) throw new Error('Invalid URL');
 
-    const apiUrl = `${TIKTOK_DOWNLOADER_API_URL}/api/tiktoaudio?url=${encodeURIComponent(url)}`;
+    const apiUrl = `${downloaderUrl()}/api/tiktoaudio?url=${encodeURIComponent(url)}`;
 
     const response = await axios({
       method: 'get',
@@ -104,7 +104,7 @@ async (conn, mek, m, { from, quoted, body }) => {
     const url = body.split('_')[2];
     if (!url) throw new Error('Invalid URL');
 
-    const apiUrl = `${TIKTOK_DOWNLOADER_API_URL}/api/tiktokurl?url=${encodeURIComponent(url)}`;
+    const apiUrl = `${downloaderUrl()}/api/tiktokurl?url=${encodeURIComponent(url)}`;
 
     const response = await axios({
       method: 'get',

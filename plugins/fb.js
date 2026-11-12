@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 
 
-const FB_DOWNLOADER_API_URL = process.env.YTDL_API_URL || 'https://mbuviapis-38abf30c998a.herokuapp.com';
+const { downloaderUrl } = require('../lib/api');
 
 const tempDir = path.join(__dirname, '../temp');
 if (!fs.existsSync(tempDir)) fs.mkdirSync(tempDir);
@@ -24,7 +24,7 @@ async (conn, mek, m, { from, q, reply, quoted }) => {
       return await reply('Invalid Facebook URL. Please ensure it’s from facebook.com, m.facebook.com, or fb.watch!');
     }
 
-    const apiUrl = `${FB_DOWNLOADER_API_URL}/api/fburl?url=${encodeURIComponent(q)}`;
+    const apiUrl = `${downloaderUrl()}/api/fburl?url=${encodeURIComponent(q)}`;
     await reply('⏳ Downloading Facebook video. Please wait...\n\n✨ Powered by Mbuvi Tech\nCredits: @mbuvi');
 
     const response = await axios({

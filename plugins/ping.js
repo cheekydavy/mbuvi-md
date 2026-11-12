@@ -1,56 +1,39 @@
 const { cmd } = require('../command');
+const { getConfig } = require('../lib/database');
+const { formatUptime, memoryMb, speed } = require('../lib/runtime');
 
 cmd({
   pattern: 'ping',
-  desc: 'Check the bot\'s ping with hacker flair and interactive options',
+  alias: ['p'],
+  desc: 'Check how fast the bot responds',
   category: 'main',
   filename: __filename
 },
-async (conn, mek, m, { from, reply, quoted }) => {
+async (conn, mek, m, { from, reply, quoted, botId }) => {
   try {
-    const start = Date.now();
+    const started = Date.now();
+    const sent = await conn.sendMessage(from, { text: '🏓 Pinging...' }, { quoted });
+    const latency = Date.now() - started; // time for WhatsApp to accept our message
 
-    const initMessages = [
-      '🔍 Scanning the matrix...',
-      '💾 Pinging the void...',
-      '🌐 Cracking the signal...',
-      '🛠️ Probing the mainframe...'
-    ];
-    await conn.sendMessage(from, { text: initMessages[Math.floor(Math.random() * initMessages.length)] }, { quoted });
+    const cfg = await getConfig(botId || conn.botId);
+    const [dot, label] = speed(latency);
+    const text = [
+      '🏓 *Pong!*',
+      '',
+      `${dot} *Speed*    ${latency} ms  (${label})`,
+      `⏱️ *Uptime*   ${formatUptime(Date.now() - global.startTime)}`,
+      `💾 *Memory*   ${memoryMb()} MB`,
+      `🔑 *Prefix*   ${cfg.PREFIX}`,
+    ].join('\n');
 
-    await new Promise(resolve => setTimeout(resolve, 500));
-    const ping = Date.now() - start;
-
-    const responses = [
-      `⚡️ Signal's back! *${ping}ms*.\nCPU load: ${Math.floor(Math.random() * 100)}%.`,
-      `🖥️ Ping cracked! *${ping}ms*.\nDarknet latency: ${Math.random().toFixed(2)}s.`,
-      `💉 Injected and returned in *${ping}ms*.\nFirewall status: Bypassed.`,
-      `🌌 Quantum ping complete: *${ping}ms*.\nData routed through ${Math.floor(Math.random() * 10) + 1} nodes.`
-    ];
-    const emojiSets = ['🚀🔥', '💾🖱️', '🛡️💻', '🌩️⚡️'];
-
-    const buttons = [
-      { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '🔄 Ping Again', id: 'ping_btn' }) },
-      { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '🖥️ System Info', id: 'system_btn' }) }
-    ];
-
-    const emojis = emojiSets[Math.floor(Math.random() * emojiSets.length)];
-    const response = responses[Math.floor(Math.random() * responses.length)];
-
-    await conn.sendMessage(from, {
-      interactiveButtons: buttons,
-      image: { url: 'https://i.ibb.co/rRS0Y9rP/d0fa360c97e1c383.jpg' },
-      caption: `${emojis} ${response} ${emojis}\n\nChoose an action:`,
-      footer: '✨ Powered by Mbuvi Tech ☬',
-    }, { quoted });
-
+    // turn the first message into the answer instead of sending a second one
+    try {
+      await conn.sendMessage(from, { text, edit: sent.key });
+    } catch (_) {
+      await reply(text);
+    }
   } catch (e) {
-    console.log(`[Ping Error] ${e.message}`);
-    const errorMessages = [
-      `💥 System glitch: ${e.message}. Reboot the server!`,
-      `🛑 Error detected: ${e.message}. Try again.`,
-      `🔍 Trace failed: ${e.message}. Matrix offline.`
-    ];
-    await reply(errorMessages[Math.floor(Math.random() * errorMessages.length)]);
+    console.error(`[Ping Error] ${e.message}`);
+    await reply(`❌ Ping failed: ${e.message}`);
   }
 });
