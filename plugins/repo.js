@@ -18,7 +18,7 @@ async (conn, mek, m, { from, reply }) => {
 ┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃
 ┗━━━━━ ⚡ MBUVI TECH ⚡ ━━━━━━┛`;
 
-    await conn.sendMessage(from, { image: { url: 'https://ibb.co/mdYc9xn' }, caption: repoInfo }, { quoted: mek });
+    await conn.sendMessage(from, { image: { url: 'https://i.ibb.co/QFVMnx5p/mbuvi-md.png' }, caption: repoInfo }, { quoted: mek });
   } catch (e) {
     console.error(`[Repo Error] ${e.message}`);
     await reply(`❌ Could not show the repository info: ${e.message}`);

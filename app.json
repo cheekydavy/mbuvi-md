@@ -2,7 +2,7 @@
   "name": "Mbuvi MD",
   "description": "A fast WhatsApp bot by Mbuvi Tech. One app, one session.",
   "keywords": ["bot", "node", "baileys", "whatsapp"],
-  "logo": "https://ibb.co/mdYc9xn",
+  "logo": "https://i.ibb.co/QFVMnx5p/mbuvi-md.png",
   "repository": "https://github.com/cheekydavy/mbuvi-md",
   "env": {
     "SESSION_ID": {

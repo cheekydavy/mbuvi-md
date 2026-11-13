@@ -2,7 +2,7 @@ const { cmd } = require('../command');
 const { getConfig } = require('../lib/database');
 const { formatUptime, hostName } = require('../lib/runtime');
 
-const DEFAULT_IMAGE = 'https://ibb.co/mdYc9xn';
+const DEFAULT_IMAGE = 'https://i.ibb.co/QFVMnx5p/mbuvi-md.png';
 const OLD_DEFAULT_MSG = 'MBUVI MD is online!\nPowered by Mbuvi Tech'; // what older versions stored for "default"
 
 cmd({

@@ -72,7 +72,7 @@ async (conn, mek, m, { from, reply, isOwner, botId }) => {
     help += `  ☬ ${tagline} ☬`;
 
     await conn.sendMessage(from, {
-      image:   { url: 'https://ibb.co/mdYc9xn' },
+      image:   { url: 'https://i.ibb.co/QFVMnx5p/mbuvi-md.png' },
       caption: help
     }, { quoted: mek });
 
