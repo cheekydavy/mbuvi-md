@@ -32,8 +32,8 @@ while IFS= read -r line || [ -n "$line" ]; do
   CONFIG_ARGS+=("$key=$value")
 done < .env
 
-APP="${ENVV[DEPLOY_APP]:-xsuper}"
-TEAM="${ENVV[DEPLOY_TEAM]:-mbuvi}"
+APP="${ENVV[DEPLOY_APP]:-my-mbuvi-md}"
+TEAM="${ENVV[DEPLOY_TEAM]:-}"
 REGION="${ENVV[DEPLOY_REGION]:-eu}"
 DYNO="${ENVV[DEPLOY_DYNO]:-basic}"
 
@@ -50,13 +50,17 @@ case "${ENVV[DATABASE_URL]}" in
   *db.*.supabase.co*) red "That is the Supabase DIRECT connection (IPv6 only). Heroku needs the SESSION POOLER string (aws-...pooler.supabase.com:5432)."; exit 1 ;;
 esac
 
-step "App: $APP  team: $TEAM  region: $REGION  dyno: $DYNO"
+step "App: $APP  team: ${TEAM:-personal account}  region: $REGION  dyno: $DYNO"
 
 if heroku apps:info -a "$APP" >/dev/null 2>&1; then
   green "App $APP already exists, updating it."
 else
-  step "Creating $APP in team $TEAM"
-  heroku apps:create "$APP" --team "$TEAM" --region "$REGION"
+  step "Creating $APP${TEAM:+ in team $TEAM}"
+  if [ -n "$TEAM" ]; then
+    heroku apps:create "$APP" --team "$TEAM" --region "$REGION"
+  else
+    heroku apps:create "$APP" --region "$REGION"
+  fi
 fi
 
 step "Buildpacks"

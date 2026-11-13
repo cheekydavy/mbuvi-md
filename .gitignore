@@ -2,3 +2,8 @@
 node_modules/
 temp/
 *.log
+
+# never publish cookies or local secrets
+cookies.txt
+*.pem
+*.key

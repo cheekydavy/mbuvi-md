@@ -17,7 +17,7 @@ async (conn, mek, m, { from, quoted, reply }) => {
 
     await conn.sendMessage(from, {
       interactiveButtons: buttons,
-      image: { url: 'https://i.ibb.co/rRS0Y9rP/d0fa360c97e1c383.jpg' },
+      image: { url: 'https://ibb.co/mdYc9xn' },
       caption: `╔════════════════════◇\n║ 🤖  MBUVI MD CORE\n║ ⚡  STATUS : ONLINE\n╚════════════════════╝\n\nChoose an option below to get started:`,
       footer: '☬ Mbuvi Tech | Root Access Granted ☬',
     }, { quoted: mek });

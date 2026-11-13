@@ -194,6 +194,17 @@ function makeReply(conn, from, msg) {
   };
 }
 
+// AUTO_TYPING: show "typing..." in the chat while a command is running
+async function withTyping(conn, from, cfg, fn) {
+  if (!cfg.AUTO_TYPING) return fn();
+  conn.sendPresenceUpdate('composing', from).catch(() => {});
+  try {
+    return await fn();
+  } finally {
+    conn.sendPresenceUpdate('paused', from).catch(() => {});
+  }
+}
+
 function buttonToCommand(buttonId) {
   if (buttonId.endsWith('_btn')) return buttonId.slice(0, -4);
   if (buttonId.startsWith('video_')) return 'video_';
@@ -218,6 +229,8 @@ async function handleButton(conn, msg, buttonId, cfg) {
   const isOwner = senderNumber === cfg.OWNER_NUMBER || senderNumber === botNumber;
   const reply = makeReply(conn, from, msg);
   const botId = BOT_ID;
+
+  if (cfg.MODE === 'private' && !isOwner) return; // private mode: only the owner can use the bot
 
   if (buttonId.startsWith('artist_song_')) {
     try { const { handleSongPick } = require('./plugins/artist'); await handleSongPick(conn, msg, { from, buttonId, quoted: msg, botId }); } catch (e) { await reply(`Error: ${e.message}`); }
@@ -244,10 +257,10 @@ async function handleButton(conn, msg, buttonId, cfg) {
   const q = args.join('_');
 
   try {
-    await matchedCmd.function(conn, msg, msg, {
+    await withTyping(conn, from, cfg, () => matchedCmd.function(conn, msg, msg, {
       from, quoted: msg, body: buttonId, isCmd: true, command: commandPattern,
       args, q, sender, senderNumber, botNumber2, botNumber, pushname, isOwner, reply, botId,
-    });
+    }));
   } catch (e) {
     console.error(`[${BOT_ID}] Button handler error "${commandPattern}": ${e.message}`);
     await reply(`Error: ${e.message}`);
@@ -275,6 +288,7 @@ async function handleMessage(conn, msg) {
   // the first status from a contact usually cannot be decrypted yet (no sender key), so it used to be skipped.
   if (from === 'status@broadcast') {
     if (fromMe) return;
+    if (!getConfigSync().AUTO_VIEW_STATUS) return;
     const participant = key.participant || key.participantAlt || msg.participant;
     if (!participant) return;
     try {
@@ -301,6 +315,8 @@ async function handleMessage(conn, msg) {
 
   const cfg = getConfigSync();
 
+  if (cfg.AUTO_READ && !fromMe) conn.readMessages([key]).catch(() => {});
+
   const buttonId = extractButtonId(msg);
   if (buttonId) return handleButton(conn, msg, buttonId, cfg);
 
@@ -321,20 +337,23 @@ async function handleMessage(conn, msg) {
   const args = parts.slice(1);
   const q = args.join(' ');
   const { sender, senderNumber } = await buildSender(conn, msg);
-  say(`[cmd] ${cfg.PREFIX}${command}${q ? ' ' + q.slice(0, 40) : ''} · ${senderNumber}${from.endsWith('@g.us') ? ' · group' : ''}`);
   const botNumber = conn.user.id.split(':')[0];
   const botNumber2 = conn.user.id;
   const pushname = msg.pushName || 'unknown';
   const isOwner = senderNumber === cfg.OWNER_NUMBER || senderNumber === botNumber;
   const reply = makeReply(conn, from, msg);
 
+  if (cfg.MODE === 'private' && !isOwner) return; // private mode: only the owner can use the bot
+
+  say(`[cmd] ${cfg.PREFIX}${command}${q ? ' ' + q.slice(0, 40) : ''} · ${senderNumber}${from.endsWith('@g.us') ? ' · group' : ''}`);
+
   if (matchedCmd.category === 'owner' && !isOwner) { await reply('This command is restricted to the bot owner only.'); return; }
 
   try {
-    await matchedCmd.function(conn, msg, msg, {
+    await withTyping(conn, from, cfg, () => matchedCmd.function(conn, msg, msg, {
       from, quoted: msg, body, isCmd: true, command, args, q, sender,
       senderNumber, botNumber2, botNumber, pushname, isOwner, reply, botId: BOT_ID,
-    });
+    }));
   } catch (e) {
     console.error(`[${BOT_ID}] Command error "${command}": ${e.message}`);
     await reply(`Error: ${e.message}`);
@@ -464,9 +483,24 @@ async function connectToWA() {
       }
     });
 
+    // ANTI_CALL: reject incoming calls when the owner turned it on
+    conn.ev.on('call', async (calls) => {
+      if (!getConfigSync().ANTI_CALL) return;
+      for (const call of calls) {
+        if (call.status !== 'offer') continue;
+        try {
+          await conn.rejectCall(call.id, call.from);
+          say(`[call] rejected a call from ${String(call.from).split('@')[0]}`);
+        } catch (e) {
+          console.error(`[${BOT_ID}] Could not reject call: ${e.message}`);
+        }
+      }
+    });
+
     // Some accounts receive statuses as a top-level <status> stanza that Baileys only acks and never decodes.
     // View those too, and log what they look like so we can see it in the logs.
     conn.ws.on('CB:status', (node) => {
+      if (!getConfigSync().AUTO_VIEW_STATUS) return;
       const a = (node && node.attrs) || {};
       if (LOG_MESSAGES) console.log(`[${BOT_ID}] status stanza attrs=${JSON.stringify(a)}`);
       const participant = a.participant || a.from;

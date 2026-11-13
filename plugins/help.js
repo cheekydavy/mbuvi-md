@@ -1,5 +1,6 @@
 
 const { cmd, commands } = require('../command');
+const { getConfig } = require('../lib/database');
 
 cmd({
   pattern: 'help',
@@ -8,8 +9,9 @@ cmd({
   category: 'main',
   filename: __filename
 },
-async (conn, mek, m, { from, reply, isOwner }) => {
+async (conn, mek, m, { from, reply, isOwner, botId }) => {
   try {
+    const cfg = await getConfig(botId || conn.botId);
     const taglines = [
       'Debug Mode: Engaged',
       'Accessing Core Protocols',
@@ -22,13 +24,14 @@ async (conn, mek, m, { from, reply, isOwner }) => {
     const categoryIcons = {
       main:    '🏠',
       media:   '🎵',
+      ai:      '🧠',
       group:   '🏟️',
       utility: '🛠️',
       owner:   '👑',
       misc:    '📦',
     };
 
-    const order = ['main', 'media', 'group', 'utility', 'owner', 'misc'];
+    const order = ['main', 'media', 'ai', 'group', 'utility', 'owner', 'misc'];
 
     const grouped = {};
     commands
@@ -43,7 +46,7 @@ async (conn, mek, m, { from, reply, isOwner }) => {
     let help = `╔════════════════════◇\n`;
     help    += `║ 🤖  MBUVI MD — HELP\n`;
     help    += `║ ⚡  STATUS : ONLINE\n`;
-    help    += `║ 🔑  PREFIX : .\n`;
+    help    += `║ 🔑  PREFIX : ${cfg.PREFIX}\n`;
     help    += `╚════════════════════╝\n\n`;
 
     for (const cat of order) {
@@ -52,7 +55,7 @@ async (conn, mek, m, { from, reply, isOwner }) => {
       const label = cat.toUpperCase();
       help += `┌─── ${icon} ${label} ${'─'.repeat(Math.max(1, 14 - label.length))}◇\n`;
       grouped[cat].sort((a, b) => a.pattern.localeCompare(b.pattern)).forEach(({ pattern, desc }) => {
-        help += `│  ✦ .${pattern}\n`;
+        help += `│  ✦ ${cfg.PREFIX}${pattern}\n`;
         help += `│     ↳ ${desc}\n`;
       });
       help += `└${'─'.repeat(24)}◇\n\n`;
@@ -69,7 +72,7 @@ async (conn, mek, m, { from, reply, isOwner }) => {
     help += `  ☬ ${tagline} ☬`;
 
     await conn.sendMessage(from, {
-      image:   { url: 'https://i.ibb.co/rRS0Y9rP/d0fa360c97e1c383.jpg' },
+      image:   { url: 'https://ibb.co/mdYc9xn' },
       caption: help
     }, { quoted: mek });
 

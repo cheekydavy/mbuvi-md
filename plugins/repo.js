@@ -18,9 +18,9 @@ async (conn, mek, m, { from, reply }) => {
 ┃━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┃
 ┗━━━━━ ⚡ MBUVI TECH ⚡ ━━━━━━┛`;
 
-    await conn.sendMessage(from, { image: { url: 'https://i.ibb.co/rRS0Y9rP/d0fa360c97e1c383.jpg' }, caption: repoInfo }, { quoted: mek });
+    await conn.sendMessage(from, { image: { url: 'https://ibb.co/mdYc9xn' }, caption: repoInfo }, { quoted: mek });
   } catch (e) {
-    console.log(`[Repo Error] Shit broke: ${e.message}`);
-    await reply(`❌ Something fucked up: ${e.message}`);
+    console.error(`[Repo Error] ${e.message}`);
+    await reply(`❌ Could not show the repository info: ${e.message}`);
   }
 });

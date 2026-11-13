@@ -1,23 +1,25 @@
-# fly.toml app configuration file generated for mbuvimd-db on 2026-04-26T06:41:22Z
+# Fly.io configuration for Mbuvi MD.
+# Change `app` to your own unique name, then follow the Fly.io steps in the README.
 #
-# See https://fly.io/docs/reference/configuration/ for information about how to use this file.
-#
+# See https://fly.io/docs/reference/configuration/ for the available options.
 
-app = 'mbuvimd-db'
+app = 'mbuvi-md-change-me'
 primary_region = 'ams'
 
 [build]
+
+[env]
+  PORT = '8080'
 
 [http_service]
   internal_port = 8080
   force_https = true
   auto_stop_machines = 'off'
   auto_start_machines = true
-  min_machines_running = 0
+  min_machines_running = 1
   processes = ['app']
 
 [[vm]]
-  memory = '1gb'
+  memory = '512mb'
   cpu_kind = 'shared'
   cpus = 1
-  memory_mb = 512

@@ -1,44 +1,17 @@
-const { cmd, commands } = require('../command');
+const { cmd } = require('../command');
 
 cmd({
   pattern: 'testowner',
-  desc: 'Test if sender is bot owner with navigation buttons',
+  desc: 'Check whether you are recognised as the bot owner',
   category: 'owner',
   filename: __filename
 },
-async (conn, mek, m, { from, reply, isOwner, senderNumber, botNumber, quoted }) => {
+async (conn, mek, m, { reply, isOwner }) => {
   try {
-    console.log(`[TestOwner Debug] Sender: ${senderNumber}, Bot: ${botNumber}, isOwner: ${isOwner}`);
-    if (!isOwner) {
-      await reply('⚠️ This command is restricted to the bot owner only.');
-      return;
-    }
-
-    const message = '✅ *Boss Mode Activated!*\nYou are the bot owner.\n\nChoose an action:';
-    const buttons = [
-      { buttonId: 'testowner_btn', buttonText: { displayText: '🔐 Test Again' }, type: 1 },
-      { buttonId: 'system_btn', buttonText: { displayText: '🖥️ System Info' }, type: 1 }
-    ];
-
-    const buttonMessage = {
-      text: message,
-      footer: '✨ Powered by Mbuvi Tech ☬',
-      buttons,
-      headerType: 1,
-      viewOnce: true
-    };
-
-    await conn.sendMessage(from, {
-      image: { url: 'https://i.ibb.co/rRS0Y9rP/d0fa360c97e1c383.jpg' },
-      caption: buttonMessage.text,
-      footer: buttonMessage.footer,
-      buttons: buttonMessage.buttons,
-      headerType: buttonMessage.headerType,
-      viewOnce: buttonMessage.viewOnce
-    }, { quoted });
-
+    if (!isOwner) return await reply('⚠️ This command is restricted to the bot owner only.');
+    await reply('✅ *Owner verified.* You have full access to this bot.');
   } catch (e) {
     console.error(`[TestOwner Error] ${e.message}`);
-    await reply(`❌ System error: ${e.message}`);
+    await reply(`❌ Error: ${e.message}`);
   }
 });

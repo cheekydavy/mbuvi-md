@@ -25,7 +25,7 @@ async (conn, mek, m, { from, q, reply, quoted }) => {
     const apiUrl = `${downloaderUrl()}/api/tiktokurl?url=${encodeURIComponent(q)}`;
     const response = await axios.head(apiUrl, { timeout: 60000 });
 
-    const thumbnail = response.headers['x-tiktok-thumbnail'] || 'https://i.ibb.co/rRS0Y9rP/d0fa360c97e1c383.jpg';
+    const thumbnail = response.headers['x-tiktok-thumbnail'] || 'https://ibb.co/mdYc9xn';
     const title = response.headers['x-tiktok-title'] || 'TikTok Media';
 
     const buttons = [
