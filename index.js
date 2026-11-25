@@ -3,6 +3,7 @@ const {
   default: makeWASocket,
   DisconnectReason,
   fetchLatestWaWebVersion,
+  proto,
 } = require('@whiskeysockets/baileys');
 const fs = require('fs');
 const path = require('path');
@@ -106,6 +107,89 @@ function isStale(msg) {
   if (!MAX_MSG_AGE_SEC) return false;
   const ts = tsOf(msg.messageTimestamp);
   return ts > 0 && Date.now() / 1000 - ts > MAX_MSG_AGE_SEC;
+}
+
+const deletedMessageCache = new Map();
+const DELETED_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+const DELETED_CACHE_MAX = 2000;
+
+function messageCacheKey(key = {}) {
+  return key.remoteJid && key.id ? `${key.remoteJid}\u0000${key.id}` : '';
+}
+
+function rememberForAntiDelete(msg) {
+  if (!getConfigSync().ANTI_DELETE) {
+    deletedMessageCache.clear();
+    return;
+  }
+  if (!msg?.message || msg.key?.fromMe || msg.key?.remoteJid === 'status@broadcast') return;
+  const cacheKey = messageCacheKey(msg.key);
+  if (!cacheKey) return;
+  const now = Date.now();
+  for (const [key, entry] of deletedMessageCache) {
+    if (now - entry.at > DELETED_CACHE_TTL_MS) deletedMessageCache.delete(key);
+    else break;
+  }
+  deletedMessageCache.set(cacheKey, { msg, at: now });
+  while (deletedMessageCache.size > DELETED_CACHE_MAX) deletedMessageCache.delete(deletedMessageCache.keys().next().value);
+}
+
+global.clearAntiDeleteCache = () => deletedMessageCache.clear();
+
+function unwrapDeletedContent(message) {
+  let content = message || {};
+  for (let i = 0; i < 4; i++) {
+    const inner = content.ephemeralMessage?.message || content.viewOnceMessage?.message ||
+      content.viewOnceMessageV2?.message || content.viewOnceMessageV2Extension?.message ||
+      content.documentWithCaptionMessage?.message;
+    if (!inner) break;
+    content = inner;
+  }
+  return content;
+}
+
+async function notifyDeletedMessage(conn, item) {
+  const cfg = getConfigSync();
+  if (!cfg.ANTI_DELETE || !cfg.OWNER_NUMBER) return;
+  const key = item?.update?.key || item?.key;
+  const cacheKey = messageCacheKey(key);
+  const cached = cacheKey && deletedMessageCache.get(cacheKey);
+  if (!cached) return;
+  deletedMessageCache.delete(cacheKey);
+
+  const msg = cached.msg;
+  const originalKey = msg.key || {};
+  const chatJid = originalKey.remoteJid || '';
+  let senderJid = originalKey.participant || originalKey.participantAlt || chatJid;
+  if (senderJid.endsWith('@lid')) {
+    try { senderJid = await global.resolveLid(senderJid, conn, conn._sessionPath); } catch (_) {}
+  }
+  let chatName = chatJid;
+  if (chatJid.endsWith('@g.us')) {
+    try { chatName = (await conn.groupMetadata(chatJid)).subject || chatJid; } catch (_) {}
+  }
+  const senderNumber = String(senderJid).split('@')[0].split(':')[0];
+  const context = `🗑️ *Deleted message*\nFrom: ${senderNumber}\nChat: ${chatName}${chatJid.endsWith('@g.us') ? ` (${chatJid})` : ''}`;
+  const ownerJid = `${cfg.OWNER_NUMBER.replace(/\D/g, '')}@s.whatsapp.net`;
+  const content = unwrapDeletedContent(msg.message);
+  const text = content.conversation || content.extendedTextMessage?.text || content.imageMessage?.caption ||
+    content.videoMessage?.caption || content.documentMessage?.caption || content.documentWithCaptionMessage?.message?.documentMessage?.caption || '';
+
+  try {
+    await conn.sendMessage(ownerJid, { text: context });
+    // Baileys' forward helper preserves supported content types, captions and media.
+    await conn.sendMessage(ownerJid, { forward: msg, force: true });
+  } catch (e) {
+    console.error(`[${BOT_ID}] Could not forward deleted message ${originalKey.id}: ${e.message}`);
+    const contentType = Object.keys(content).find((name) => name !== 'messageContextInfo') || 'message';
+    await conn.sendMessage(ownerJid, { text: `${context}\n\n${text || `[Could not forward ${contentType} content.]`}` }).catch(() => {});
+  }
+}
+
+function isRevokeUpdate(update) {
+  const revoke = proto?.WebMessageInfo?.StubType?.REVOKE;
+  return update?.update?.messageStubType === 'REVOKE' ||
+    (revoke !== undefined && update?.update?.messageStubType === revoke);
 }
 
 function safeStringify(obj, maxLen = 800) {
@@ -313,6 +397,8 @@ async function handleMessage(conn, msg) {
   if (!msg.message) return; // could not be decrypted: logIncoming already printed it
   if (isStale(msg)) return;
 
+  rememberForAntiDelete(msg);
+
   const cfg = getConfigSync();
 
   if (cfg.AUTO_READ && !fromMe) conn.readMessages([key]).catch(() => {});
@@ -323,6 +409,18 @@ async function handleMessage(conn, msg) {
   // hot path: plain chat exits here without touching the DB or resolving senders
   const body = getBody(msg);
   if (!body.startsWith(cfg.PREFIX)) {
+    const setvarFlow = require('./plugins/setvar');
+    if (setvarFlow.hasPendingForChat(from)) {
+      const { senderNumber } = await buildSender(conn, msg);
+      const ownerNumber = getConfigSync().OWNER_NUMBER;
+      if (senderNumber === ownerNumber || senderNumber === conn.user.id.split(':')[0].replace(/\D/g, '')) {
+        const reply = makeReply(conn, from, msg);
+        const handled = await setvarFlow.handlePendingReply(conn, {
+          from, senderNumber, reply, body, botId: BOT_ID,
+        });
+        if (handled) return;
+      }
+    }
     if (LOG_MESSAGES) console.log(`[${BOT_ID}]   -> ignored: does not start with prefix "${cfg.PREFIX}"`);
     return;
   }
@@ -519,6 +617,15 @@ async function connectToWA() {
         handleMessage(conn, msg).catch((e) => console.error(`[${BOT_ID}] Message error: ${e.message}`));
       }
     });
+
+    conn.ev.on('messages.update', (updates) => {
+      for (const update of updates || []) {
+        if (!isRevokeUpdate(update)) continue;
+        notifyDeletedMessage(conn, update).catch((e) => {
+          console.error(`[${BOT_ID}] Anti-delete handler failed: ${e.message}`);
+        });
+      }
+    });
   } finally {
     connecting = false;
   }
@@ -588,8 +695,8 @@ async function main() {
 
   await initConfig();
 
-  // OWNER_NUMBER from the environment is the source of truth: it replaces whatever an earlier bot with the
-  // same BOT_ID left behind in the database, before any message can be handled.
+  // Seed fresh deployments from their host config. Once an owner is saved from WhatsApp,
+  // the database value remains authoritative across restarts.
   if (ownerEnv) await seedFromEnv(BOT_ID, {}, ownerEnv);
   ensureDeployTime().then((t) => { global.deployTime = t; }).catch(() => {});
 

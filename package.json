@@ -24,7 +24,7 @@
     "bench:db": "node scripts/dbbench.js"
   },
   "dependencies": {
-    "@whiskeysockets/baileys": "https://github.com/xhclintohn/Baileys",
+    "@whiskeysockets/baileys": "github:xhclintohn/Baileys#cc3f32f13ab912920857cee65a462ff06409df17",
     "axios": "^1.13.4",
     "express": "^4.22.1",
     "ffmpeg-static": "^5.3.0",

@@ -29,10 +29,11 @@ async (conn, mek, m, { from, quoted, reply, isOwner, botId }) => {
       `▸ Auto read         ${onOff(cfg.AUTO_READ)}`,
       `▸ Auto typing       ${onOff(cfg.AUTO_TYPING)}`,
       `▸ Anti call         ${onOff(cfg.ANTI_CALL)}`,
+      `▸ Anti-delete       ${onOff(cfg.ANTI_DELETE)}`,
       `▸ Alive message     ${alive}`,
       `▸ Alive image       ${img}`,
       '',
-      `Change anything with *${cfg.PREFIX}setvar NAME value*`,
+      `Change any setting with *${cfg.PREFIX}setvar NAME* and reply when asked`,
     ].join('\n');
 
     await conn.sendMessage(from, {

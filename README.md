@@ -138,18 +138,19 @@ The default prefix is `.` (you can change it, see [Settings](#-settings-you-can-
 |---|---|
 | `.setvar [NAME value]` | Changes a bot setting (see below) |
 | `.checkvars` | Shows all current settings |
-| `.setowner <number>` | Sets the owner number |
+| `.setowner [number]` | Sets the owner number, either directly or through a reply prompt |
 | `.testowner` | Checks that you are recognised as the owner |
 | `.setname <name>` | Changes the bot's display name |
 | `.setstatus <text>` | Changes the bot's About text |
 | `.setpp` | Reply to an image to set the bot's profile picture |
+| `.fullpp` | Reply to an image to set the profile picture without cropping |
 | `.block` / `.unblock` | Blocks or unblocks a number |
 
 ---
 
 ## ⚙️ Settings you can change from WhatsApp
 
-Send `.setvar` to see everything, `.setvar NAME` for button choices, or `.setvar NAME value` to set one directly. Changes apply immediately and are saved in your database. `.checkvars` shows the current values.
+Send `.setvar` to see everything, then `.setvar NAME` to choose with buttons or reply with a value when prompted. You can also use `.setvar NAME value` directly. Changes apply immediately and are saved in your database. `.checkvars` shows the current values. `.setowner` also accepts a reply with the new number and remains set after a restart.
 
 | Setting | Values | What it does | Default |
 |---|---|---|---|
@@ -160,6 +161,7 @@ Send `.setvar` to see everything, `.setvar NAME` for button choices, or `.setvar
 | `AUTO_READ` | `on` / `off` | Marks incoming messages as read | `off` |
 | `AUTO_TYPING` | `on` / `off` | Shows "typing..." while a command runs | `off` |
 | `ANTI_CALL` | `on` / `off` | Rejects incoming calls automatically | `off` |
+| `ANTI_DELETE` | `on` / `off` | Sends deleted incoming messages to the owner with sender and chat details | `off` |
 | `ALIVE_MSG` | any text, or `default` | The text `.alive` shows | built-in |
 | `ALIVE_IMG` | a link, `none`, or `default` | The picture `.alive` shows (`none` = text only) | built-in picture |
 

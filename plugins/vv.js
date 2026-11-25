@@ -7,10 +7,10 @@ cmd({
   category: 'media',
   filename: __filename
 },
-async (conn, mek, m, { from, senderNumber, botId }) => {
+async (conn, mek, m, { from, senderNumber, botId, reply }) => {
   try {
     const ctx = mek?.message?.extendedTextMessage?.contextInfo;
-    if (!ctx?.quotedMessage) return;
+    if (!ctx?.quotedMessage) return await reply('📌 Reply to a view-once photo or video with `.vv`.');
 
     const qMsg = ctx.quotedMessage;
 
@@ -28,7 +28,7 @@ async (conn, mek, m, { from, senderNumber, botId }) => {
 
     if (!media || !mediaType) {
       console.log(`[VV] ${botId} — no view-once media found in quoted message`);
-      return;
+      return await reply('❌ I could not find a view-once photo or video in that quoted message.');
     }
 
     const botSelfJid = conn.user.id.split(':')[0] + '@s.whatsapp.net';
@@ -55,5 +55,6 @@ async (conn, mek, m, { from, senderNumber, botId }) => {
 
   } catch (e) {
     console.error(`[VV Error] ${botId} — ${e.message}`);
+    await reply(`❌ I could not recover that view-once media: ${e.message}`);
   }
 });

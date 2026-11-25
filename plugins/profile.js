@@ -140,6 +140,34 @@ async (conn, mek, m, { from, isOwner, reply }) => {
 });
 
 cmd({
+  pattern: 'fullpp',
+  desc: "Set the bot's profile picture without cropping (owner only)",
+  category: 'owner',
+  filename: __filename
+},
+async (conn, mek, m, { isOwner, reply }) => {
+  try {
+    if (!isOwner) return await reply('⚠️ Only the bot owner can set the profile picture.');
+
+    const ctx = mek?.message?.extendedTextMessage?.contextInfo;
+    const imageMsg = mek.message?.imageMessage || ctx?.quotedMessage?.imageMessage || null;
+    if (!imageMsg) return await reply('📌 Send an image with caption `.fullpp` or reply to an image with `.fullpp`.');
+
+    const stream = await downloadContentFromMessage(imageMsg, 'image');
+    const chunks = [];
+    for await (const chunk of stream) chunks.push(chunk);
+    const buffer = Buffer.concat(chunks);
+    if (!buffer.length) return await reply('❌ I could not read that image. Please send it again.');
+
+    await conn.updateProfilePicture(conn.user.id, buffer, { full: true });
+    await reply('✅ Full profile picture updated without cropping. WhatsApp may scale it proportionally to fit its 640-pixel limit.');
+  } catch (e) {
+    console.error(`[FullPP Error] ${e.message}`);
+    await reply(`❌ fullpp failed: ${e.message}`);
+  }
+});
+
+cmd({
   pattern: 'setname',
   alias: ['botname', 'changename'],
   desc: "Change the bot's display name (owner only)",
