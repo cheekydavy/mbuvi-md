@@ -1,0 +1,50 @@
+{
+  "name": "mbuvi-md",
+  "version": "1.0.7",
+  "description": "Mbuvi MD: a fast, one-app-one-session WhatsApp bot with downloaders, AI chat, stickers, group tools and owner settings.",
+  "author": "cheekydavy",
+  "license": "MIT",
+  "main": "index.js",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cheekydavy/mbuvi-md.git"
+  },
+  "homepage": "https://github.com/cheekydavy/mbuvi-md#readme",
+  "bugs": {
+    "url": "https://github.com/cheekydavy/mbuvi-md/issues"
+  },
+  "keywords": ["whatsapp", "whatsapp-bot", "baileys", "bot", "nodejs"],
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "start": "node index.js",
+    "start:local": "node --env-file=.env index.js",
+    "deploy": "bash scripts/deploy.sh",
+    "bench:db": "node scripts/dbbench.js"
+  },
+  "dependencies": {
+    "@whiskeysockets/baileys": "github:xhclintohn/Baileys#cc3f32f13ab912920857cee65a462ff06409df17",
+    "axios": "^1.13.4",
+    "express": "^4.22.1",
+    "ffmpeg-static": "^5.3.0",
+    "fluent-ffmpeg": "^2.1.3",
+    "node-id3": "^0.2.9",
+    "wa-sticker-formatter": "^4.4.4",
+    "form-data": "^4.0.5",
+    "jimp": "^1.6.0",
+    "pg": "^8.18.0",
+    "pino": "^8.21.0",
+    "sharp": "^0.34.5",
+    "yt-search": "^2.13.1"
+  },
+  "files": [
+    "index.js",
+    "config.js",
+    "command.js",
+    "lib/",
+    "plugins/",
+    "scripts/",
+    "temp/"
+  ]
+}

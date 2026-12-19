@@ -1,0 +1,8 @@
+.env
+node_modules/
+temp/
+*.log
+
+cookies.txt
+*.pem
+*.key

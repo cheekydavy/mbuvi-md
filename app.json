@@ -1,0 +1,44 @@
+{
+  "name": "Mbuvi MD",
+  "description": "A fast WhatsApp bot by Mbuvi Tech. One app, one session.",
+  "keywords": ["bot", "node", "baileys", "whatsapp"],
+  "logo": "https://i.ibb.co/QFVMnx5p/mbuvi-md.png",
+  "repository": "https://github.com/cheekydavy/mbuvi-md",
+  "env": {
+    "SESSION_ID": {
+      "description": "Your WhatsApp session ID. Get it from the pairing site: https://mbuvisessions.kensync.co.ke",
+      "required": true
+    },
+    "OWNER_NUMBER": {
+      "description": "Your WhatsApp number with the country code, digits only (e.g. 254712345678).",
+      "required": true
+    },
+    "DATABASE_URL": {
+      "description": "Postgres connection string. It stores your settings and keeps your WhatsApp session across restarts (Supabase, Neon, Heroku Postgres...).",
+      "required": true
+    },
+    "YTDL_API_URL": {
+      "description": "Address of your downloader API, used by .play .video .tiktok .ig .fb (for example https://my-downloader.example.com). Leave empty to disable downloads.",
+      "required": false
+    },
+    "GEMINI_API_KEY": {
+      "description": "Google Gemini API key for the .gpt command (https://aistudio.google.com/apikey). Leave empty to disable .gpt.",
+      "required": false
+    },
+    "BOT_ID": {
+      "description": "A short unique name for this bot in the database. Only needed if several bots share one database.",
+      "required": false
+    }
+  },
+  "buildpacks": [
+    {
+      "url": "heroku/nodejs"
+    },
+    {
+      "url": "heroku/python"
+    },
+    {
+      "url": "https://github.com/jonathanong/heroku-buildpack-ffmpeg-latest.git"
+    }
+  ]
+}
